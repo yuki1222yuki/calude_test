@@ -1,7 +1,7 @@
 <template>
   <div class="app">
     <div class="container">
-      <h1 class="title">ToDoアプリ</h1>
+      <h1 class="title">タスクボード</h1>
 
       <div class="add-todo">
         <input
@@ -12,47 +12,44 @@
           class="todo-input"
         />
         <button @click="handleAddTodo" class="add-btn">
-          追加
+          タスク追加
         </button>
       </div>
 
-      <div class="filters">
-        <button
-          v-for="filterOption in ['all', 'active', 'completed']"
-          :key="filterOption"
-          @click="filter = filterOption as any"
-          :class="{ active: filter === filterOption }"
-          class="filter-btn"
-        >
-          {{ filterLabels[filterOption] }}
-        </button>
-      </div>
-
-      <div class="todo-list-container">
-        <ul v-if="filteredTodos.length > 0" class="todo-list">
-          <TodoItem
-            v-for="todo in filteredTodos"
-            :key="todo.id"
-            :todo="todo"
-            @toggle="toggleTodo"
-            @remove="removeTodo"
-          />
-        </ul>
-        <p v-else class="empty-message">
-          {{ emptyMessage }}
-        </p>
+      <div class="board">
+        <BoardColumn
+          title="未着手"
+          :todos="todosByStatus.todo"
+          @update-status="updateTodoStatus"
+          @remove="removeTodo"
+        />
+        <BoardColumn
+          title="進行中"
+          :todos="todosByStatus['in-progress']"
+          @update-status="updateTodoStatus"
+          @remove="removeTodo"
+        />
+        <BoardColumn
+          title="完了"
+          :todos="todosByStatus.done"
+          @update-status="updateTodoStatus"
+          @remove="removeTodo"
+        />
       </div>
 
       <div class="stats">
         <span class="stat-item">
-          残り: <strong>{{ remainingCount }}</strong>
+          未着手: <strong>{{ counts.todo }}</strong>
         </span>
         <span class="stat-item">
-          完了: <strong>{{ completedCount }}</strong>
+          進行中: <strong>{{ counts['in-progress'] }}</strong>
+        </span>
+        <span class="stat-item">
+          完了: <strong>{{ counts.done }}</strong>
         </span>
         <button
-          v-if="completedCount > 0"
-          @click="clearCompleted"
+          v-if="counts.done > 0"
+          @click="clearDone"
           class="clear-btn"
         >
           完了済みを削除
@@ -63,33 +60,18 @@
 </template>
 
 <script setup lang="ts">
+import type { TodoStatus } from '~/composables/useTodos'
+
 const {
-  filter,
-  filteredTodos,
-  remainingCount,
-  completedCount,
+  todosByStatus,
+  counts,
   addTodo,
   removeTodo,
-  toggleTodo,
-  clearCompleted
+  updateTodoStatus,
+  clearDone
 } = useTodos()
 
 const newTodoText = ref('')
-
-const filterLabels: Record<string, string> = {
-  all: 'すべて',
-  active: '未完了',
-  completed: '完了済み'
-}
-
-const emptyMessage = computed(() => {
-  if (filter.value === 'active') {
-    return '未完了のタスクがありません'
-  } else if (filter.value === 'completed') {
-    return '完了済みのタスクがありません'
-  }
-  return 'タスクがありません。上から追加してください。'
-})
 
 const handleAddTodo = () => {
   if (newTodoText.value.trim()) {
@@ -117,9 +99,6 @@ body {
 .app {
   min-height: 100vh;
   padding: 2rem;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .container {
@@ -128,7 +107,8 @@ body {
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
   padding: 2rem;
   width: 100%;
-  max-width: 600px;
+  max-width: 1400px;
+  margin: 0 auto;
 }
 
 .title {
@@ -141,7 +121,10 @@ body {
 .add-todo {
   display: flex;
   gap: 0.5rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 2rem;
+  max-width: 600px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .todo-input {
@@ -168,64 +151,30 @@ body {
   font-weight: 600;
   cursor: pointer;
   transition: background 0.3s ease;
+  white-space: nowrap;
 }
 
 .add-btn:hover {
   background: #5568d3;
 }
 
-.filters {
+.board {
   display: flex;
-  gap: 0.5rem;
-  margin-bottom: 1.5rem;
-  justify-content: center;
-}
-
-.filter-btn {
-  padding: 0.5rem 1rem;
-  background: #f5f5f5;
-  border: 2px solid transparent;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  cursor: pointer;
-  transition: all 0.3s ease;
-}
-
-.filter-btn:hover {
-  background: #e0e0e0;
-}
-
-.filter-btn.active {
-  background: #667eea;
-  color: white;
-  border-color: #667eea;
-}
-
-.todo-list-container {
-  min-height: 200px;
-  margin-bottom: 1.5rem;
-}
-
-.todo-list {
-  list-style: none;
-}
-
-.empty-message {
-  text-align: center;
-  color: #999;
-  padding: 3rem 1rem;
-  font-size: 1.1rem;
+  gap: 1.5rem;
+  margin-bottom: 2rem;
+  overflow-x: auto;
+  padding-bottom: 1rem;
 }
 
 .stats {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   padding: 1rem;
   background: #f9f9f9;
   border-radius: 8px;
   flex-wrap: wrap;
-  gap: 1rem;
+  gap: 1.5rem;
 }
 
 .stat-item {
@@ -251,5 +200,11 @@ body {
 
 .clear-btn:hover {
   background: #ee5a5a;
+}
+
+@media (max-width: 1024px) {
+  .board {
+    flex-direction: column;
+  }
 }
 </style>
