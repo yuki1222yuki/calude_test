@@ -1,21 +1,22 @@
+export type TodoStatus = 'todo' | 'in-progress' | 'done'
+
 export interface Todo {
   id: number
   text: string
-  completed: boolean
+  status: TodoStatus
   createdAt: Date
 }
 
 export const useTodos = () => {
   const todos = useState<Todo[]>('todos', () => [])
-  const filter = useState<'all' | 'active' | 'completed'>('filter', () => 'all')
 
-  const addTodo = (text: string) => {
+  const addTodo = (text: string, status: TodoStatus = 'todo') => {
     if (!text.trim()) return
 
     const newTodo: Todo = {
       id: Date.now(),
       text: text.trim(),
-      completed: false,
+      status,
       createdAt: new Date()
     }
 
@@ -26,45 +27,40 @@ export const useTodos = () => {
     todos.value = todos.value.filter(todo => todo.id !== id)
   }
 
-  const toggleTodo = (id: number) => {
+  const updateTodoStatus = (id: number, status: TodoStatus) => {
     const todo = todos.value.find(todo => todo.id === id)
     if (todo) {
-      todo.completed = !todo.completed
+      todo.status = status
     }
   }
 
-  const clearCompleted = () => {
-    todos.value = todos.value.filter(todo => !todo.completed)
+  const clearDone = () => {
+    todos.value = todos.value.filter(todo => todo.status !== 'done')
   }
 
-  const filteredTodos = computed(() => {
-    switch (filter.value) {
-      case 'active':
-        return todos.value.filter(todo => !todo.completed)
-      case 'completed':
-        return todos.value.filter(todo => todo.completed)
-      default:
-        return todos.value
+  const todosByStatus = computed(() => {
+    return {
+      todo: todos.value.filter(todo => todo.status === 'todo'),
+      'in-progress': todos.value.filter(todo => todo.status === 'in-progress'),
+      done: todos.value.filter(todo => todo.status === 'done')
     }
   })
 
-  const remainingCount = computed(() => {
-    return todos.value.filter(todo => !todo.completed).length
-  })
-
-  const completedCount = computed(() => {
-    return todos.value.filter(todo => todo.completed).length
+  const counts = computed(() => {
+    return {
+      todo: todos.value.filter(todo => todo.status === 'todo').length,
+      'in-progress': todos.value.filter(todo => todo.status === 'in-progress').length,
+      done: todos.value.filter(todo => todo.status === 'done').length
+    }
   })
 
   return {
     todos,
-    filter,
-    filteredTodos,
-    remainingCount,
-    completedCount,
+    todosByStatus,
+    counts,
     addTodo,
     removeTodo,
-    toggleTodo,
-    clearCompleted
+    updateTodoStatus,
+    clearDone
   }
 }
